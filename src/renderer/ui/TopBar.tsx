@@ -6,25 +6,15 @@ const short = (root?: string) => (root ? root.replace(/^\/(Users|home)\/[^/]+(?=
 const ago = (at: number) => { const s = Math.round((Date.now() - at) / 1000); return s < 5 ? 'just now' : s < 60 ? `${s}s ago` : `${Math.round(s / 60)}m ago`; };
 
 export function TopBar() {
-  const { info, projectName, room, setRoom, openProject, diskNote, parseError, libError, issues, exporting, project, mattes } = useStore();
+  const { info, room, setRoom, diskNote, parseError, libError, issues, exporting, project, mattes } = useStore();
   const [, tick] = useState(0);
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 5000); return () => clearInterval(i); }, []);
   const errors = issues.filter((i) => i.level === 'error');
 
-  const newProject = async () => {
-    const name = prompt('New project name');
-    if (!name) return;
-    try { const slug = await window.vibe.createProject(name); await useStore.getState().refreshInfo(); await openProject(slug); }
-    catch (e) { alert((e as Error).message); }
-  };
-
   return (
     <header className="topbar">
       <div className="brandmark">vibe<b>_</b></div>
-      <select className="project-select" value={projectName ?? ''} onChange={(e) => e.target.value === '+new' ? newProject() : openProject(e.target.value)}>
-        {(info?.projects ?? []).map((p) => <option key={p} value={p}>{p}</option>)}
-        <option value="+new">+ New project…</option>
-      </select>
+      <ProjectPicker />
       <nav className="rooms">
         <button className={room === 'studio' ? 'on' : ''} onClick={() => setRoom('studio')}>Studio</button>
         <button className={room === 'edit' ? 'on' : ''} onClick={() => setRoom('edit')}>Edit</button>
@@ -66,3 +56,40 @@ function ExportChip({ exporting: x }: { exporting: NonNullable<ReturnType<typeof
     </span>
   );
 }
+
+/** The project picker. "+ New project…" turns it into a name field in place, since Electron's window.prompt()
+ *  throws: Enter creates the project and opens it, Escape or an empty field puts the picker back, and a refusal
+ *  (a name that's taken) shows beside the field. Behaves like the Studio's "+ New style" row. */
+function ProjectPicker() {
+  const { info, projectName, openProject } = useStore();
+  const [naming, setNaming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const done = () => { setNaming(false); setError(null); };
+
+  if (!naming) {
+    return (
+      <select className="project-select" value={projectName ?? ''}
+        onChange={(e) => { if (e.target.value === '+new') { setNaming(true); setError(null); } else openProject(e.target.value); }}>
+        {(info?.projects ?? []).map((p) => <option key={p} value={p}>{p}</option>)}
+        <option value="+new">+ New project…</option>
+      </select>
+    );
+  }
+  return (
+    <form className="project-naming" onSubmit={async (e) => {
+      e.preventDefault();
+      const name = String(new FormData(e.currentTarget).get('name') ?? '').trim();
+      if (!name) return done();
+      try { const slug = await window.vibe.createProject(name); await useStore.getState().refreshInfo(); await openProject(slug); done(); }
+      catch (err) { setError(ipcMessage(err)); }
+    }}>
+      <input name="name" autoFocus placeholder="New project name" aria-label="New project name"
+        onKeyDown={(e) => { if (e.key === 'Escape') done(); }}
+        onBlur={(e) => { if (!e.currentTarget.value.trim()) done(); }} />
+      {error && <span className="bad" title={error}>{error}</span>}
+    </form>
+  );
+}
+
+// An error thrown in main reaches the renderer as "Error invoking remote method 'ws:x': Error: <message>"; show the message.
+const ipcMessage = (err: unknown) => (err as Error).message.replace(/^Error invoking remote method '[^']*': (?:\w*Error: )?/, '');

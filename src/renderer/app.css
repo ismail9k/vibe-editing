@@ -39,6 +39,9 @@ h4 { margin: 16px 0 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .0
 .brandmark { font: 600 15px 'IBM Plex Mono', monospace; -webkit-app-region: drag; }
 .brandmark b { color: var(--orange); }
 .project-select { background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 6px; padding: 3px 8px; }
+.project-naming { display: flex; align-items: center; gap: 8px; flex: none; } /* the status line gives way, not the field */
+.project-naming input { width: 180px; background: var(--panel-2); border: 1px solid var(--orange); border-radius: 6px; padding: 3px 8px; color: var(--text); outline: none; }
+.project-naming .bad { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30vw; }
 .rooms { display: flex; background: var(--panel-2); border-radius: 99px; padding: 2px; }
 .rooms button { border: 0; background: none; padding: 3px 14px; border-radius: 99px; color: var(--muted); cursor: pointer; }
 .rooms button.on { background: var(--green); color: #fff; }
